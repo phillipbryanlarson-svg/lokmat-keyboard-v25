@@ -1,0 +1,42 @@
+name: Build LOKMAT Keyboard 3-in-1 APK
+
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.10.2'
+      - name: Extract native Android project
+        run: unzip -q lokmat-keyboard-gesture-v2.5-android.zip -d build-src
+      - name: Check all three forms, character coverage and timed gestures
+        working-directory: build-src
+        run: |
+          node tests/audit.cjs
+          bash tests/gesture-policy.sh
+      - name: Check Android SDK
+        run: |
+          echo "SDK: $ANDROID_HOME"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+      - name: Build debug APK
+        working-directory: build-src
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Name APK
+        run: |
+          mkdir -p artifact
+          cp build-src/app/build/outputs/apk/debug/app-debug.apk artifact/lokmat-keyboard-gesture-v2.5.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lokmat-keyboard-gesture-v2.5.apk
+          path: artifact/lokmat-keyboard-gesture-v2.5.apk
+          if-no-files-found: error
